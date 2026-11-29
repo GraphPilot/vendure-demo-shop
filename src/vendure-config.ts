@@ -10,6 +10,7 @@ import {
 } from "@vendure/core";
 import { DashboardPlugin } from "@vendure/dashboard/plugin";
 import { defaultEmailHandlers, EmailPlugin, FileBasedTemplateLoader, } from "@vendure/email-plugin";
+import { GraphPilotPlugin } from "@graphpilot/vendure-plugin";
 import { GraphiqlPlugin } from "@vendure/graphiql-plugin";
 import { HardenPlugin } from "@vendure/harden-plugin";
 import path from "path";
@@ -81,6 +82,15 @@ export const config: VendureConfig = {
             appDir: path.join(__dirname, '../dist/dashboard')
         }),
         DemoModePlugin.init({}),
+        // Local test setup: no GraphPilot account, so purges are only logged.
+        GraphPilotPlugin.init({
+            logOnly: true,
+            cache: {
+                channels: ["facyu7u3ua2yvlbafgub", "uk-channel"],
+                languages: ["en", "de"],
+                currencies: ["USD", "EUR", "GBP"],
+            },
+        }),
 
         // Conditional plugins (PUBLIC mode only)
         ...(isPublicMode() ? [

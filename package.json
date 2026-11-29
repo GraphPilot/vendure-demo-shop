@@ -25,6 +25,7 @@
     "doctor": "vendure doctor"
   },
   "dependencies": {
+    "@graphpilot/vendure-plugin": "file:../vendure-plugin.worktrees/initial-plugin",
     "@types/express": "^4.17.21",
     "@vendure/admin-ui": "3.8.0",
     "@vendure/admin-ui-plugin": "3.8.0",
