@@ -12,6 +12,7 @@
     "dev:worker": "vendure dev worker",
     "dev:dashboard": "vendure dev dashboard",
     "dev": "npm run prepare:demo && vendure dev all",
+    "dev:local": "VENDURE_BASE_URL=http://localhost:3000 FRONTEND_BASE_URL=http://localhost:4201 vendure dev all",
     "dev:readonly": "TENANT_MODE=readonly npm run dev",
     "dev:public": "TENANT_MODE=public npm run dev",
     "build": "vendure build all",
