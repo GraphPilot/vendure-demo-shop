@@ -25,6 +25,39 @@ import "dotenv/config";
 const VENDURE_BASE_URL = process.env.VENDURE_BASE_URL || "https://demo.vendure.io";
 const FRONTEND_BASE_URL = process.env.FRONTEND_BASE_URL || "https://demo.vendure.io/storefront";
 
+/**
+ * Database: SQLite by default (local dev, `npm run dev:local`), Postgres with DB_TYPE=postgres
+ * (Docker deployment, see deploy/). Postgres never synchronizes the schema at runtime unless
+ * DB_SYNCHRONIZE=true; the schema comes from the seed (populate or restored dump).
+ */
+export const DB_TYPE: "better-sqlite3" | "postgres" =
+    process.env.DB_TYPE === "postgres" ? "postgres" : "better-sqlite3";
+
+const dbConnectionOptions: VendureConfig["dbConnectionOptions"] =
+    DB_TYPE === "postgres"
+        ? {
+            type: "postgres",
+            host: process.env.DB_HOST ?? "localhost",
+            port: process.env.DB_PORT ? +process.env.DB_PORT : 5432,
+            database: process.env.DB_NAME ?? "vendure",
+            username: process.env.DB_USER ?? "vendure",
+            password: process.env.DB_PASSWORD ?? "",
+            schema: process.env.DB_SCHEMA ?? "public",
+            synchronize: process.env.DB_SYNCHRONIZE === "true",
+            logging: false,
+        }
+        : {
+            type: "better-sqlite3",
+            synchronize: true,
+            logging: false,
+            database: path.join(__dirname, "../vendure.sqlite"),
+        };
+
+const envList = (value: string | undefined, fallback: string[]) =>
+    value ? value.split(",").map(v => v.trim()).filter(Boolean) : fallback;
+const envBool = (value: string | undefined, fallback: boolean) =>
+    value === undefined || value === "" ? fallback : value === "true";
+
 export const config: VendureConfig = {
     apiOptions: {
         port: process.env.PORT ? +process.env.PORT : 3000,
@@ -41,12 +74,10 @@ export const config: VendureConfig = {
             password: process.env.SUPERADMIN_PASSWORD ?? "superadmin",
         },
     },
-    dbConnectionOptions: {
-        type: "better-sqlite3",
-        synchronize: true,
-        logging: false,
-        database: path.join(__dirname, "../vendure.sqlite"),
-    },
+    dbConnectionOptions,
+    // Pins the default channel token so a fresh seed gets the same token as the GraphPilot
+    // cache config and export. Unset: Vendure keeps whatever token the database has.
+    defaultChannelToken: process.env.DEFAULT_CHANNEL_TOKEN || undefined,
     paymentOptions: {
         paymentMethodHandlers: [dummyPaymentHandler],
     },
@@ -82,11 +113,17 @@ export const config: VendureConfig = {
             appDir: path.join(__dirname, '../dist/dashboard')
         }),
         DemoModePlugin.init({}),
-        // Local test setup: no GraphPilot account, so purges are only logged.
+        // Log-only by default: without GRAPHPILOT_LOG_ONLY=false purges are only logged.
+        // Credentials are optional; without them the plugin logs purges anyway.
         GraphPilotPlugin.init({
-            logOnly: true,
+            logOnly: envBool(process.env.GRAPHPILOT_LOG_ONLY, true),
+            serviceId: process.env.GRAPHPILOT_SERVICE_ID || undefined,
+            apiKey: process.env.GRAPHPILOT_API_KEY || undefined,
+            signingKey: process.env.GRAPHPILOT_SIGNING_KEY || undefined,
+            requireSignature: envBool(process.env.GRAPHPILOT_REQUIRE_SIGNATURE, false),
+            bypassToken: process.env.GRAPHPILOT_BYPASS_TOKEN || undefined,
             cache: {
-                channels: ["facyu7u3ua2yvlbafgub", "uk-channel"],
+                channels: envList(process.env.GRAPHPILOT_CACHE_CHANNELS, ["facyu7u3ua2yvlbafgub", "uk-channel"]),
                 languages: ["en", "de"],
                 currencies: ["USD", "EUR", "GBP"],
             },

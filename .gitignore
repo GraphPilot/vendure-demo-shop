@@ -10,3 +10,6 @@ dist
 storefront.zip
 /build/
 .mcp.json
+.vendure
+deploy/.env
+deploy/*.env

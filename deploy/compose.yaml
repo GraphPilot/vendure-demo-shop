@@ -1,0 +1,181 @@
+# Vendure demo shop (Postgres) behind Traefik. See deploy/README.md.
+#
+#   docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build
+#
+# Public:              https://$PUBLIC_HOST/shop-api, https://$PUBLIC_HOST/assets
+# Behind BasicAuth:    everything else on $PUBLIC_HOST (/admin dashboard, /admin-api, /graphiql, /)
+# Not exposed at all:  Postgres (internal network, no published port)
+
+name: vendure-demo
+
+x-vendure-env: &vendure-env
+  DB_TYPE: postgres
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: ${POSTGRES_DB:-vendure}
+  DB_USER: ${POSTGRES_USER:-vendure}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+  VENDURE_BASE_URL: ${VENDURE_BASE_URL:-https://${PUBLIC_HOST:?PUBLIC_HOST must be set}}
+  FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://${PUBLIC_HOST}}
+  TENANT_MODE: ${TENANT_MODE:-readonly}
+  SUPERADMIN_USERNAME: ${SUPERADMIN_USERNAME:?SUPERADMIN_USERNAME must be set}
+  SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?SUPERADMIN_PASSWORD must be set}
+  COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET must be set}
+  DEFAULT_CHANNEL_TOKEN: ${DEFAULT_CHANNEL_TOKEN:-facyu7u3ua2yvlbafgub}
+  GRAPHPILOT_LOG_ONLY: ${GRAPHPILOT_LOG_ONLY:-true}
+  GRAPHPILOT_SERVICE_ID: ${GRAPHPILOT_SERVICE_ID:-}
+  GRAPHPILOT_API_KEY: ${GRAPHPILOT_API_KEY:-}
+  GRAPHPILOT_SIGNING_KEY: ${GRAPHPILOT_SIGNING_KEY:-}
+  GRAPHPILOT_REQUIRE_SIGNATURE: ${GRAPHPILOT_REQUIRE_SIGNATURE:-false}
+  GRAPHPILOT_BYPASS_TOKEN: ${GRAPHPILOT_BYPASS_TOKEN:-}
+  GRAPHPILOT_CACHE_CHANNELS: ${GRAPHPILOT_CACHE_CHANNELS:-}
+  STORYBOOK_USERNAME: ${STORYBOOK_USERNAME:-}
+  STORYBOOK_PASSWORD: ${STORYBOOK_PASSWORD:-}
+
+# Every Vendure service uses the same image, built from the repo root (BuildKit reuses the
+# cached build, so it is built once).
+x-vendure-image: &vendure-image
+  image: ${VENDURE_IMAGE:-vendure-demo-shop:latest}
+  build:
+    context: ..
+    dockerfile: Dockerfile
+    args:
+      PG_MAJOR: ${PG_MAJOR:-17}
+      TENANT_MODE: ${TENANT_MODE:-readonly}
+
+services:
+  postgres:
+    image: postgres:${PG_MAJOR:-17}-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vendure}
+      POSTGRES_USER: ${POSTGRES_USER:-vendure}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+
+  # One-shot: seeds the database on first start (populate, then a pg_dump snapshot in the
+  # seed volume), restores the snapshot if the database is empty, and exits immediately
+  # when the database is already seeded. Runs on every `up`.
+  vendure-seed:
+    <<: *vendure-image
+    command: ["node", "dist/prepare-server.js", "--if-empty"]
+    restart: "no"
+    environment:
+      <<: *vendure-env
+      PORT: "3000"
+      NODE_OPTIONS: --max-old-space-size=1536
+    volumes: &vendure-volumes
+      - assets:/home/node/app/static/assets
+      - seed:/home/node/app/data-cache
+    networks: [backend, egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 2g
+
+  vendure-server:
+    <<: *vendure-image
+    command: ["node", "dist/index.js"]
+    restart: unless-stopped
+    environment:
+      <<: *vendure-env
+      PORT: "3000"
+      NODE_OPTIONS: --max-old-space-size=1536
+    volumes: *vendure-volumes
+    networks: [backend, proxy]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vendure-seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    mem_limit: 2g
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
+      traefik.http.services.vendure-demo.loadbalancer.server.port: "3000"
+      # Public: Shop API and assets only.
+      traefik.http.routers.vendure-demo-public.rule: Host(`${PUBLIC_HOST}`) && (PathPrefix(`/shop-api`) || PathPrefix(`/assets`))
+      traefik.http.routers.vendure-demo-public.priority: "100"
+      traefik.http.routers.vendure-demo-public.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.vendure-demo-public.tls: "true"
+      traefik.http.routers.vendure-demo-public.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.vendure-demo-public.service: vendure-demo
+      # Everything else on the host (dashboard /admin, /admin-api, /graphiql, /): BasicAuth.
+      traefik.http.routers.vendure-demo-admin.rule: Host(`${PUBLIC_HOST}`)
+      traefik.http.routers.vendure-demo-admin.priority: "1"
+      traefik.http.routers.vendure-demo-admin.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.vendure-demo-admin.tls: "true"
+      traefik.http.routers.vendure-demo-admin.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.vendure-demo-admin.service: vendure-demo
+      traefik.http.routers.vendure-demo-admin.middlewares: vendure-demo-auth
+      traefik.http.middlewares.vendure-demo-auth.basicauth.users: ${ADMIN_BASIC_AUTH:?ADMIN_BASIC_AUTH must be set (htpasswd line)}
+      traefik.http.middlewares.vendure-demo-auth.basicauth.realm: vendure-demo
+
+  vendure-worker:
+    <<: *vendure-image
+    command: ["node", "dist/index-worker.js"]
+    restart: unless-stopped
+    environment:
+      <<: *vendure-env
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes: *vendure-volumes
+    networks: [backend, egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vendure-seed:
+        condition: service_completed_successfully
+    mem_limit: 1g
+
+  # Manual / nightly reset to the pristine snapshot. Not started by `up` (profile "reset").
+  # Use deploy/reset.sh, which stops server and worker around it.
+  #   docker compose ... run --rm vendure-reset                                         # restore snapshot
+  #   docker compose ... run --rm vendure-reset node dist/prepare-server.js --fresh     # re-populate
+  vendure-reset:
+    <<: *vendure-image
+    profiles: [reset]
+    command: ["node", "dist/prepare-server.js"]
+    restart: "no"
+    environment:
+      <<: *vendure-env
+      PORT: "3000"
+      NODE_OPTIONS: --max-old-space-size=1536
+    volumes: *vendure-volumes
+    networks: [backend, egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 2g
+
+networks:
+  # Postgres lives only here: no published port, no route to the internet.
+  backend:
+    internal: true
+  # Outbound internet for the worker and jobs (GraphPilot purge API). Not reachable from outside.
+  egress: {}
+  # The Traefik network created by the server's Traefik setup.
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}
+
+volumes:
+  pgdata:
+  # Live asset files served under /assets (reset restores them from the seed volume).
+  assets:
+  # Pristine snapshot: vendure.pgdump + static/assets, written by the first seed.
+  seed:

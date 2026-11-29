@@ -98,21 +98,28 @@ npm run doctor
 
 Run `npm run doctor -- --format json` when changing project setup or dependencies.
 
+## Database
+
+SQLite (`vendure.sqlite`) is the default, so `npm run dev` and `npm run dev:local` need no
+database server. Set `DB_TYPE=postgres` plus `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and
+`DB_PASSWORD` (optional `DB_SCHEMA`, `DB_SYNCHRONIZE`) to use Postgres. With Postgres,
+`npm run prepare:demo` keeps its pristine snapshot as `data-cache/vendure.pgdump`
+(`pg_dump`/`pg_restore` must be on the `PATH`). `prepare-server` also accepts `--if-empty`
+(seed only an empty database) and `--fresh` (ignore and replace the snapshot).
+
+## GraphPilot plugin
+
+`@graphpilot/vendure-plugin` is not on npm yet. It is vendored as
+`vendor/graphpilot-vendure-plugin-*.tgz` (packed from the local plugin worktree), so the same
+dependency works locally and in the Docker build. After plugin changes, run
+`npm run vendor:plugin`. Plugin options come from `GRAPHPILOT_*` env vars, see
+`deploy/env.example`.
+
 ## Running in Docker
 
-Build the demo image:
-
-```bash
-docker build -t vendure-demo .
-```
-
-Run the container:
-
-```bash
-docker run --name vendure -p 3000:3000 -d vendure-demo
-```
-
-The container runs `npm run start`, which prepares the demo data before starting Vendure.
+The `Dockerfile` builds a production image (server, worker and dashboard). The Postgres
+deployment behind Traefik, with seed and reset jobs, is in `deploy/`; see
+[deploy/README.md](deploy/README.md).
 
 ## Learn more
 

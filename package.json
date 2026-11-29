@@ -22,10 +22,11 @@
     "start:server": "node ./dist/index.js",
     "start:worker": "node ./dist/index-worker.js",
     "start": "npm run prepare:demo:prod && vendure start all",
-    "doctor": "vendure doctor"
+    "doctor": "vendure doctor",
+    "vendor:plugin": "npm --prefix ../vendure-plugin.worktrees/initial-plugin run build && npm pack ../vendure-plugin.worktrees/initial-plugin --pack-destination vendor && npm install"
   },
   "dependencies": {
-    "@graphpilot/vendure-plugin": "file:../vendure-plugin.worktrees/initial-plugin",
+    "@graphpilot/vendure-plugin": "file:vendor/graphpilot-vendure-plugin-0.0.0.tgz",
     "@types/express": "^4.17.21",
     "@vendure/admin-ui": "3.8.0",
     "@vendure/admin-ui-plugin": "3.8.0",
@@ -38,10 +39,12 @@
     "@vendure/harden-plugin": "3.8.0",
     "better-sqlite3": "^12.0.0",
     "dotenv": "^16.6.1",
-    "fs-extra": "^11.2.0"
+    "fs-extra": "^11.2.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",
+    "@types/pg": "^8.23.1",
     "@vendure/cli": "3.8.0",
     "ts-node": "^10.9.2",
     "typescript": "5.8.2",

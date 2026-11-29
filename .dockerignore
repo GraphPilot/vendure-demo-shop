@@ -1,8 +1,16 @@
 node_modules
 data-cache
+dist
 vendure/assets
+static/assets
+static/import-assets
+static/email/output
+vendure.sqlite*
+.vendure
+.idea
 yarn-error.log
 Dockerfile
 .dockerignore
 .gitignore
 .git
+deploy

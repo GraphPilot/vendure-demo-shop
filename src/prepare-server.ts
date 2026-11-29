@@ -1,6 +1,12 @@
 import { prepareServer } from './reset-server';
 
-prepareServer().catch(err => {
+// --if-empty: only seed when the database has no Vendure schema yet (Docker seed job).
+// --fresh: ignore the cached snapshot, populate from scratch and replace the snapshot.
+prepareServer({
+    ifEmpty: process.argv.includes('--if-empty'),
+    fresh: process.argv.includes('--fresh'),
+}).catch(err => {
     console.error(err);
-    process.exitCode = 1;
+    // Exit explicitly: a failed populate leaves the bootstrapped app running.
+    process.exit(1);
 });
