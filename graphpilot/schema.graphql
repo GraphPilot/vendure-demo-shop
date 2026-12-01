@@ -118,7 +118,7 @@ type Collection implements Node @cacheControl(maxAge: 3600, swr: 86400) {
   featuredAsset: Asset
   assets: [Asset!]!
   parent: Collection
-  parentId: ID!
+  parentId: ID! @surrogateKey(ignore: true)
   children: [Collection!]
   filters: [ConfigurableOperation!]! @cacheControl(inheritMaxAge: true)
   translations: [CollectionTranslation!]! @cacheControl(inheritMaxAge: true)
