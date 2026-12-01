@@ -23,7 +23,7 @@
     "start:worker": "node ./dist/index-worker.js",
     "start": "npm run prepare:demo:prod && vendure start all",
     "doctor": "vendure doctor",
-    "vendor:plugin": "npm --prefix ../vendure-plugin.worktrees/initial-plugin run build && npm pack ../vendure-plugin.worktrees/initial-plugin --pack-destination vendor && npm install file:vendor/graphpilot-vendure-plugin-0.0.0.tgz"
+    "vendor:plugin": "npm --prefix ../vendure-plugin run build && npm pack ../vendure-plugin --pack-destination vendor && npm install file:vendor/graphpilot-vendure-plugin-0.0.0.tgz"
   },
   "dependencies": {
     "@graphpilot/vendure-plugin": "file:vendor/graphpilot-vendure-plugin-0.0.0.tgz",
