@@ -22,11 +22,10 @@
     "start:server": "node ./dist/index.js",
     "start:worker": "node ./dist/index-worker.js",
     "start": "npm run prepare:demo:prod && vendure start all",
-    "doctor": "vendure doctor",
-    "vendor:plugin": "npm --prefix ../vendure-plugin run build && npm pack ../vendure-plugin --pack-destination vendor && npm install file:vendor/graphpilot-vendure-plugin-0.0.0.tgz"
+    "doctor": "vendure doctor"
   },
   "dependencies": {
-    "@graphpilot/vendure-plugin": "file:vendor/graphpilot-vendure-plugin-0.0.0.tgz",
+    "@graphpilot/vendure-plugin": "^0.1.0",
     "@types/express": "^4.17.21",
     "@vendure/admin-ui": "3.8.0",
     "@vendure/admin-ui-plugin": "3.8.0",

@@ -79,8 +79,6 @@ Traefik retries later.
      ./ user@vps:/opt/vendure-demo/
    ```
 
-   The GraphPilot plugin is included as `vendor/graphpilot-vendure-plugin-*.tgz`.
-
 3. Create the env file and fill it in (see the comments in it):
 
    ```bash
@@ -140,8 +138,9 @@ dc up -d --build
 deploy/reset.sh --fresh    # only if the seed, Vendure version or schema changed
 ```
 
-Update the GraphPilot plugin: on the dev machine, `npm run vendor:plugin` (builds the plugin
-worktree, packs it into `vendor/` and updates `package-lock.json`), commit, sync, `dc up -d --build`.
+Update the GraphPilot plugin: on the dev machine, `npm install @graphpilot/vendure-plugin@latest`,
+`npx vendure-graphpilot export`, deploy `graphpilot/` with `gpilot deploy`, commit, sync,
+`dc up -d --build`.
 
 Postgres shell: `dc exec postgres psql -U vendure vendure`.
 

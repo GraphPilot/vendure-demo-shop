@@ -11,10 +11,7 @@ WORKDIR /home/node/app
 RUN chown node:node /home/node/app
 USER node
 
-# The GraphPilot plugin is not on npm yet: package.json points at the vendored tarball in
-# vendor/, so it has to be in place before `npm ci`.
 COPY --chown=node:node package.json package-lock.json .npmrc ./
-COPY --chown=node:node vendor ./vendor
 RUN npm ci
 
 COPY --chown=node:node . .

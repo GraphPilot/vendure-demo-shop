@@ -109,11 +109,9 @@ database server. Set `DB_TYPE=postgres` plus `DB_HOST`, `DB_PORT`, `DB_NAME`, `D
 
 ## GraphPilot plugin
 
-`@graphpilot/vendure-plugin` is not on npm yet. It is vendored as
-`vendor/graphpilot-vendure-plugin-*.tgz` (packed from the local plugin worktree), so the same
-dependency works locally and in the Docker build. After plugin changes, run
-`npm run vendor:plugin`. Plugin options come from `GRAPHPILOT_*` env vars, see
-`deploy/env.example`.
+[`@graphpilot/vendure-plugin`](https://www.npmjs.com/package/@graphpilot/vendure-plugin) comes
+from npm. Plugin options come from `GRAPHPILOT_*` env vars, see `deploy/env.example`. After a
+plugin update, run `npx vendure-graphpilot export` and deploy `graphpilot/` with `gpilot deploy`.
 
 ## Running in Docker
 
