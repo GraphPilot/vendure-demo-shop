@@ -61,9 +61,10 @@ const envBool = (value: string | undefined, fallback: boolean) =>
 export const config: VendureConfig = {
     apiOptions: {
         port: process.env.PORT ? +process.env.PORT : 3000,
-        // One proxy hop (Traefik). `true` would trust any X-Forwarded-For a client sends and let
-        // it bypass IP-based rate limits.
-        trustProxy: 1
+        // Two proxy hops: the GraphPilot edge, then Traefik. `true` would trust any
+        // X-Forwarded-For a client sends and let it bypass IP-based rate limits. Set it to 1 if
+        // the shop is served without GraphPilot in front.
+        trustProxy: 2
     },
     authOptions: {
         cookieOptions: {
