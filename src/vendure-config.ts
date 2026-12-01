@@ -61,7 +61,9 @@ const envBool = (value: string | undefined, fallback: boolean) =>
 export const config: VendureConfig = {
     apiOptions: {
         port: process.env.PORT ? +process.env.PORT : 3000,
-        trustProxy: true
+        // One proxy hop (Traefik). `true` would trust any X-Forwarded-For a client sends and let
+        // it bypass IP-based rate limits.
+        trustProxy: 1
     },
     authOptions: {
         cookieOptions: {
@@ -164,13 +166,14 @@ export const config: VendureConfig = {
         // Conditional plugins (READONLY mode only)
         ...(isReadonlyMode() ? [
             DemoUserPlugin.init({}),
+            // Emails are generated and discarded: no dev mailbox, which would publish every
+            // verification and password reset link on the public demo host.
             EmailPlugin.init({
-                route: "mailbox",
+                transport: { type: "none" },
                 handlers: defaultEmailHandlers,
                 templateLoader: new FileBasedTemplateLoader(
                     path.join(__dirname, "../static/email/templates")
                 ),
-                outputPath: path.join(__dirname, "../static/email/output"),
                 globalTemplateVars: {
                     fromAddress: '"Vendure Store" <noreply@vendure.io>',
                     verifyEmailAddressUrl:
@@ -180,7 +183,6 @@ export const config: VendureConfig = {
                     changeEmailAddressUrl:
                         `${FRONTEND_BASE_URL}/account/profile`,
                 },
-                devMode: true,
             }),
         ] : []),
 

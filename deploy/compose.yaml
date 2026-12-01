@@ -2,8 +2,8 @@
 #
 #   docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build
 #
-# Public:              https://$PUBLIC_HOST/shop-api, https://$PUBLIC_HOST/assets
-# Behind BasicAuth:    everything else on $PUBLIC_HOST (/admin dashboard, /admin-api, /graphiql, /)
+# Public:              everything on $PUBLIC_HOST (/shop-api, /assets, /graphiql, /admin and
+#                      /admin-api behind the superadmin login). Emails are discarded (no mailbox).
 # Not exposed at all:  Postgres (internal network, no published port)
 
 name: vendure-demo
@@ -108,23 +108,13 @@ services:
       traefik.enable: "true"
       traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
       traefik.http.services.vendure-demo.loadbalancer.server.port: "3000"
-      # Public: Shop API and assets only.
-      traefik.http.routers.vendure-demo-public.rule: Host(`${PUBLIC_HOST}`) && (PathPrefix(`/shop-api`) || PathPrefix(`/assets`))
-      traefik.http.routers.vendure-demo-public.priority: "100"
+      # Public: everything on the host. The dashboard and Admin API need the superadmin login.
+      traefik.http.routers.vendure-demo-public.rule: Host(`${PUBLIC_HOST}`)
+      traefik.http.routers.vendure-demo-public.priority: "1"
       traefik.http.routers.vendure-demo-public.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
       traefik.http.routers.vendure-demo-public.tls: "true"
       traefik.http.routers.vendure-demo-public.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
       traefik.http.routers.vendure-demo-public.service: vendure-demo
-      # Everything else on the host (dashboard /admin, /admin-api, /graphiql, /): BasicAuth.
-      traefik.http.routers.vendure-demo-admin.rule: Host(`${PUBLIC_HOST}`)
-      traefik.http.routers.vendure-demo-admin.priority: "1"
-      traefik.http.routers.vendure-demo-admin.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
-      traefik.http.routers.vendure-demo-admin.tls: "true"
-      traefik.http.routers.vendure-demo-admin.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
-      traefik.http.routers.vendure-demo-admin.service: vendure-demo
-      traefik.http.routers.vendure-demo-admin.middlewares: vendure-demo-auth
-      traefik.http.middlewares.vendure-demo-auth.basicauth.users: ${ADMIN_BASIC_AUTH:?ADMIN_BASIC_AUTH must be set (htpasswd line)}
-      traefik.http.middlewares.vendure-demo-auth.basicauth.realm: vendure-demo
 
   vendure-worker:
     <<: *vendure-image

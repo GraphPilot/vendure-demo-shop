@@ -10,7 +10,7 @@
 # starts them again afterwards, also when the reset fails.
 # Env: ENV_FILE (default deploy/.env), COMPOSE_FILE (default deploy/compose.yaml).
 # Nightly via cron, for example:
-#   15 3 * * * cd /opt/vendure-demo-shop && deploy/reset.sh >> /var/log/vendure-demo-reset.log 2>&1
+#   15 2 * * * cd /opt/vendure-demo && deploy/reset.sh >> /var/log/vendure-demo-reset.log 2>&1
 set -eu
 
 cd "$(dirname "$0")/.."

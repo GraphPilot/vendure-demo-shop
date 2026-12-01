@@ -20,10 +20,12 @@ dashboard build). Volumes: `pgdata` (database), `assets` (live asset files under
 
 Routing on `PUBLIC_HOST`:
 
-| Path                                                        | Access                       |
-| ----------------------------------------------------------- | ---------------------------- |
-| `/shop-api`, `/assets`                                      | Public                       |
-| Everything else: `/admin` (dashboard), `/admin-api`, `/graphiql`, `/`, `/health` | Traefik BasicAuth (`ADMIN_BASIC_AUTH`) |
+| Path | Access |
+| --- | --- |
+| `/shop-api`, `/assets`, `/graphiql`, `/`, `/health` | Public |
+| `/admin` (dashboard), `/admin-api` | Public, but every operation needs the superadmin login |
+
+There is no `/mailbox`: emails are generated and discarded (`transport: none`).
 
 ## Seed and reset
 
@@ -61,12 +63,20 @@ Traefik retries later.
    Check whether Traefik already redirects HTTP to HTTPS globally. The labels here only define
    HTTPS routers.
 
+   If Traefik runs with `network_mode: host` (the Hostinger "Docker with Traefik" template
+   does), there is no Traefik network yet. Create one; Traefik reaches the server over it
+   from the host:
+
+   ```bash
+   docker network create traefik
+   ```
+
 2. Copy the repo to the server (it is not pushed anywhere), without `node_modules`:
 
    ```bash
    rsync -az --exclude node_modules --exclude dist --exclude data-cache \
      --exclude 'vendure.sqlite*' --exclude static/assets \
-     ./ user@vps:/opt/vendure-demo-shop/
+     ./ user@vps:/opt/vendure-demo/
    ```
 
    The GraphPilot plugin is included as `vendor/graphpilot-vendure-plugin-*.tgz`.
@@ -74,10 +84,9 @@ Traefik retries later.
 3. Create the env file and fill it in (see the comments in it):
 
    ```bash
-   cd /opt/vendure-demo-shop
+   cd /opt/vendure-demo
    cp deploy/env.example deploy/.env
    chmod 600 deploy/.env
-   htpasswd -nbB admin 'a-long-password'   # apt install apache2-utils; paste in single quotes
    openssl rand -hex 24                    # POSTGRES_PASSWORD
    openssl rand -hex 32                    # COOKIE_SECRET
    ```
@@ -99,13 +108,12 @@ Traefik retries later.
      -d '{"query":"{ products(options:{take:1}){ totalItems items{ name featuredAsset{ preview } } } }"}'
    curl -s "https://$PUBLIC_HOST/shop-api?vendure-token=uk-channel" -H 'content-type: application/json' \
      -d '{"query":"{ products(options:{take:1}){ totalItems items{ variants{ currencyCode } } } }"}'
-   curl -sI https://$PUBLIC_HOST/admin/          # 401 without BasicAuth
+   curl -sI https://$PUBLIC_HOST/admin/          # 200, the dashboard login page
    ```
 
    Expected: 54 products on the default channel, 12 in GBP on `uk-channel`, asset URLs on
-   `https://$PUBLIC_HOST/assets/...` that load, and `401` for the dashboard. Log in to the
-   dashboard at `https://$PUBLIC_HOST/admin` with BasicAuth first, then the superadmin
-   credentials.
+   `https://$PUBLIC_HOST/assets/...` that load, and the dashboard login page. Log in to the
+   dashboard at `https://$PUBLIC_HOST/admin` with the superadmin credentials.
 
 ## Operations
 
@@ -117,10 +125,12 @@ deploy/reset.sh                                    # reset to the snapshot
 deploy/reset.sh --fresh                            # re-populate and replace the snapshot
 ```
 
-Nightly reset (root crontab, `crontab -e`):
+Nightly reset (root crontab, `crontab -e`; the server clock is UTC, so 02:15 UTC is 03:15 in
+Berlin in winter). Traefik answers `404` for the few seconds the server needs to become healthy
+again after a reset:
 
 ```cron
-15 3 * * * cd /opt/vendure-demo-shop && deploy/reset.sh >> /var/log/vendure-demo-reset.log 2>&1
+15 2 * * * cd /opt/vendure-demo && deploy/reset.sh >> /var/log/vendure-demo-reset.log 2>&1
 ```
 
 Update after code changes (sync the repo again, then):
@@ -145,9 +155,11 @@ Postgres shell: `dc exec postgres psql -U vendure vendure`.
 
 ## Security notes
 
-- Only `/shop-api` and `/assets` are public. The dashboard, the Admin API, GraphiQL and the
-  landing page are behind Traefik BasicAuth, and the Admin API additionally requires a Vendure
-  login.
+- Everything on the host is public. The dashboard and the Admin API are protected only by the
+  Vendure login, so the superadmin password must be long and random. Introspection and
+  GraphiQL stay on (HardenPlugin `apiMode: "dev"`); the schema holds nothing secret.
+- The email plugin uses the `none` transport, so there is no dev mailbox that would publish
+  verification and password reset links. Storefront sign-ups cannot be verified by email.
 - The superadmin is not `superadmin/superadmin`: the credentials come from the env file and are
   set at seed time.
 - Postgres has no published port and sits on an `internal` Docker network without internet
@@ -161,10 +173,10 @@ Postgres shell: `dc exec postgres psql -U vendure vendure`.
 ## Local test (no Traefik)
 
 ```bash
-cp deploy/env.example deploy/local.env       # git-ignored; set passwords, any ADMIN_BASIC_AUTH
+cp deploy/env.example deploy/local.env       # git-ignored; set passwords
 docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml --env-file deploy/local.env up -d --build
 curl -s http://localhost:3080/shop-api -H 'content-type: application/json' -d '{"query":"{ products { totalItems } }"}'
 ```
 
-`compose.local.yaml` publishes the server on `127.0.0.1:3080` without BasicAuth and sets
+`compose.local.yaml` publishes the server on `127.0.0.1:3080` and sets
 `VENDURE_BASE_URL=http://localhost:3080`.
